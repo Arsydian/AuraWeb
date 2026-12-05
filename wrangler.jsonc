@@ -1,0 +1,114 @@
+/**
+ * Cloudflare Worker configuration for books.phnxlabs.dev (AuraWeb).
+ *
+ * One Worker does everything:
+ *   fetch     — the web player (static assets) and the JSON API under /api/*
+ *   queue     — R2 upload events, folder scans, podcast downloads, failures
+ *   scheduled — hourly podcast feed checks and housekeeping
+ *
+ * Secrets (set with `wrangler secret put NAME`, never here — vars are committed):
+ *   ADMIN_EMAILS               comma-separated emails that are always admins
+ *   TOKEN_SIGNING_KEY          random 32+ byte string; signs Aura access tokens
+ *   AURA_SERVICE_TOKEN_ID      Access service token Client ID (shown in the pairing QR)
+ *   AURA_SERVICE_TOKEN_SECRET  Access service token Client Secret (shown in the pairing QR)
+ * Optional secrets: GOOGLE_BOOKS_API_KEY (higher Google Books quota for "Find details
+ *   online"; works without one), POSTLET_URL, POSTLET_API_KEY, POSTLET_FROM_ADDRESS,
+ *   POSTLET_ACCESS_CLIENT_ID, POSTLET_ACCESS_CLIENT_SECRET (invite emails).
+ *
+ * `npm run setup:cloudflare` creates the D1 database, R2 bucket, queues and R2
+ * event notifications, then prints the database id to paste below.
+ */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "auraweb",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Security: the only way in is the custom domain, which sits behind
+  // Cloudflare Access. workers.dev and preview URLs would bypass Access.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "books.phnxlabs.dev", "custom_domain": true }],
+
+  // Static files are served without invoking the Worker; only API routes run
+  // Worker code. Unknown paths fall back to index.html (single-page app).
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+
+  // Folder scans and podcast downloads run in queue consumers; give them up to
+  // 5 minutes of CPU. (Range streaming itself uses almost no CPU.)
+  "limits": { "cpu_ms": 300000 },
+
+  // Hourly: check podcast feeds, expire pairing codes, abort stale uploads.
+  "triggers": { "crons": ["0 * * * *"] },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "auraweb",
+      // Replace with the id printed by `npm run setup:cloudflare`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+
+  // The private library: audiobooks/, podcasts/ and _derived/ (generated covers).
+  "r2_buckets": [{ "binding": "LIBRARY", "bucket_name": "auraweb-library" }],
+
+  "queues": {
+    // The Worker sends folder scans and episode downloads to auraweb-jobs.
+    "producers": [{ "binding": "JOBS", "queue": "auraweb-jobs" }],
+    "consumers": [
+      {
+        // R2 event notifications (object created / deleted under audiobooks/ and podcasts/).
+        "queue": "auraweb-events",
+        "max_batch_size": 100,
+        "max_batch_timeout": 10,
+        "max_retries": 3,
+        "dead_letter_queue": "auraweb-dlq",
+      },
+      {
+        // Delayed folder scans, metadata quick-match and podcast episode downloads.
+        // One message per invocation: a scan of a 150-part book makes hundreds
+        // of R2 reads, and each invocation gets its own subrequest/CPU budget.
+        // Consumers scale out, so throughput comes from concurrency instead.
+        "queue": "auraweb-jobs",
+        "max_batch_size": 1,
+        "max_batch_timeout": 5,
+        "max_retries": 3,
+        "dead_letter_queue": "auraweb-dlq",
+      },
+      {
+        // Messages that failed every retry: recorded as failures on the ingest page.
+        "queue": "auraweb-dlq",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+      },
+    ],
+  },
+
+  // Per-key rate limits enforced inside the Worker (see worker/auth/rate-limit.ts).
+  "ratelimits": [
+    // Pairing and token refresh: 10 per minute per client.
+    { "name": "RL_AUTH", "namespace_id": "4101", "simple": { "limit": 10, "period": 60 } },
+    // Metadata provider lookups and podcast searches/previews: 30 per minute per user.
+    { "name": "RL_LOOKUP", "namespace_id": "4102", "simple": { "limit": 30, "period": 60 } },
+    // Library scans, "Fill missing details", podcast subscriptions and feed checks: 30 per minute per user.
+    { "name": "RL_WRITE", "namespace_id": "4103", "simple": { "limit": 30, "period": 60 } },
+  ],
+
+  "observability": { "enabled": true },
+
+  "vars": {
+    // Zero Trust team domain (same organization as bg.phnxlabs.dev).
+    "ACCESS_TEAM_DOMAIN": "phnxlabs.cloudflareaccess.com",
+    // Comma-separated Application Audience (AUD) tag(s) of the Access app that
+    // protects books.phnxlabs.dev. Paste it from Zero Trust after creating the app.
+    "ACCESS_AUD": "replace-with-access-aud-tag",
+    // Public URL, used in pairing QR codes and invite emails.
+    "PUBLIC_URL": "https://books.phnxlabs.dev",
+  },
+}

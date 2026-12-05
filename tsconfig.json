@@ -1,0 +1,10 @@
+{
+  // Editor config covering the whole repo. `npm run typecheck` uses the four
+  // stricter per-environment configs instead (app, worker, node, test).
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types", "vite/client", "node"]
+  },
+  "include": ["web", "shared", "worker", "test", "scripts", "*.ts"]
+}

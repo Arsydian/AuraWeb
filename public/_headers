@@ -1,0 +1,18 @@
+# Response headers for the web player's static files (Workers Static Assets).
+# API responses set their own, stricter headers in worker/app.ts.
+#
+# The CSP allows only this origin: no inline scripts, no inline <style>
+# (Preact sets dynamic styles through the CSSOM, which CSP permits), images
+# from https: for podcast artwork, and audio from the API or blob: URLs.
+
+/*
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob:; script-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), autoplay=(self)
+  Cross-Origin-Opener-Policy: same-origin
+
+# Hashed build output never changes: cache it for a year.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

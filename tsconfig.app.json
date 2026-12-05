@@ -1,0 +1,9 @@
+{
+  // Browser web app (Preact) plus the types it shares with the Worker.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"]
+  },
+  "include": ["web", "shared"]
+}

@@ -1,0 +1,10 @@
+{
+  // Tests: Worker tests run inside workerd (Cloudflare's runtime), UI tests in jsdom.
+  // Source folders are included because tests import them directly.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types", "vite/client"]
+  },
+  "include": ["./**/*.ts", "./**/*.tsx", "../worker/**/*.ts", "../shared/**/*.ts", "../web/**/*.ts", "../web/**/*.tsx"]
+}

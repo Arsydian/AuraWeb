@@ -1,0 +1,33 @@
+# rclone filter for the one-time library upload (docs/migration.md).
+#
+#   rclone copy "\\SILVERBOX\Audiobooks" r2:auraweb-library/audiobooks --filter-from scripts/rclone-filter.txt
+#
+# Paths starting with "/" are relative to the folder being copied. Everything
+# not excluded here is uploaded: audio, cover images, metadata.json, .txt
+# sidecars and .m3u playlists all feed into indexing.
+
+# Ebooks aren't part of AuraWeb.
+- /01 eBooks/**
+
+# Podcasts go to podcasts/ in a separate copy (see docs/migration.md).
+- /00 Podcasts/**
+
+# Audible's encrypted format can't be played in a browser or by Aura. Convert
+# these to .m4b first, then upload the .m4b.
+- *.aax
+- *.aaxc
+
+# Audible license keys that sit next to .aaxc files. Private: never upload.
+- *.license.json
+- *.voucher
+
+# Sync tool databases and OS clutter.
+- *.ffs_db
+- *.ffs_lock
+- *.ffs_tmp
+- Thumbs.db
+- desktop.ini
+- .DS_Store
+- ._*
+- *.tmp
+- *.part

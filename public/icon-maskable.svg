@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Maskable app icon: the Aura mark on a full-bleed background, kept inside the 80% safe zone. -->
+  <rect width="512" height="512" fill="#111829"/>
+  <g transform="translate(256 256) scale(0.8) translate(-256 -256)">
+    <!-- The Aura mark: a voice wave across an "A", on a deep navy disc. -->
+    <defs>
+      <linearGradient id="disc" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#1c2540"/>
+        <stop offset="1" stop-color="#0b1020"/>
+      </linearGradient>
+      <linearGradient id="letter" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8a90c4"/>
+        <stop offset="1" stop-color="#4f5a8e"/>
+      </linearGradient>
+      <linearGradient id="wave" x1="77" y1="0" x2="436" y2="0" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#34f5c5"/>
+        <stop offset="0.28" stop-color="#22d3ee"/>
+        <stop offset="0.5" stop-color="#5b7cf5"/>
+        <stop offset="0.75" stop-color="#a855f7"/>
+        <stop offset="1" stop-color="#ec4899"/>
+      </linearGradient>
+      <filter id="glow" x="-20%" y="-60%" width="140%" height="220%">
+        <feGaussianBlur stdDeviation="9"/>
+      </filter>
+      <path id="w" d="M77 283 C90 283 90 305 103 305 C120 305 120 263 137 263 C151 263 151 313 165 313 C180.5 313 180.5 245 196 245 C210.5 245 210.5 318 225 318 C240.5 318 240.5 228 256 228 C271.5 228 271.5 318 287 318 C301.5 318 301.5 245 316 245 C331.5 245 331.5 313 347 313 C361 313 361 263 375 263 C392 263 392 305 409 305 C422.5 305 422.5 283 436 283"/>
+    </defs>
+      <path d="M154 399 L256 88 L358 399" fill="none" stroke="url(#letter)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- A dark outline separates the wave from the letter behind it. -->
+    <use href="#w" fill="none" stroke="#0b1020" stroke-width="34" stroke-linecap="round"/>
+    <g fill="none" stroke="url(#wave)" stroke-width="20" stroke-linecap="round">
+      <use href="#w" filter="url(#glow)" opacity="0.7"/>
+      <use href="#w"/>
+    </g>
+  </g>
+</svg>

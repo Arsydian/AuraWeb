@@ -1,0 +1,18 @@
+# Local development settings for `npm run dev`. Copy to .dev.vars (git-ignored).
+# Production values are Cloudflare secrets — see docs/deployment.md.
+
+# On localhost there's no Cloudflare Access in front of the Worker; this email
+# stands in for the signed-in Google account. Ignored on any other host.
+DEV_EMAIL=you@example.com
+ADMIN_EMAILS=you@example.com
+
+# Any long random string; signs Aura device access tokens.
+TOKEN_SIGNING_KEY=dev-only-signing-key-change-me-0123456789
+
+# Shown in the pairing QR code. Locally these can be anything.
+AURA_SERVICE_TOKEN_ID=dev-client-id.access
+AURA_SERVICE_TOKEN_SECRET=dev-client-secret
+
+# Optional. Google Books search ("Find details online") works without a key,
+# but the keyless quota is shared with everyone and often runs out.
+# GOOGLE_BOOKS_API_KEY=

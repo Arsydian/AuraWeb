@@ -1,0 +1,17 @@
+{
+  // Build configs and local Node scripts (probe spike, OpenAPI printer).
+  // Scripts import Worker modules, so Workers types are included too.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["node", "@cloudflare/workers-types"]
+  },
+  "include": [
+    "vite.config.ts",
+    "vitest.config.ts",
+    "vitest.*.config.ts",
+    "scripts/**/*.ts",
+    "worker/**/*.ts",
+    "shared/**/*.ts"
+  ]
+}
