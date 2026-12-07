@@ -10,7 +10,7 @@
  *       Preview how whole book folders will be indexed: the exact merge,
  *       track order and chapter logic the Worker runs after an upload.
  *       Folders are relative to the library root, e.g.
- *       npm run probe -- --book "\\SILVERBOX\Audiobooks" "Andy Weir/Project Hail Mary"
+ *       npm run probe -- --book "\\NAS\Audiobooks" "Andy Weir/Project Hail Mary"
  *
  * Use it to check how a book will look before uploading it, or to debug odd files.
  */

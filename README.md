@@ -1,9 +1,8 @@
 # AuraWeb
 
 Audiobooks and podcasts for the household, streamed from Cloudflare instead
-of a home server. AuraWeb replaces Audiobookshelf: a web player at
-`books.phnxlabs.dev`, and the backend the Aura app (a separate repository)
-connects to.
+of a home server. AuraWeb replaces Audiobookshelf: a web player on your own
+domain, and the backend the Aura app (a separate repository) connects to.
 
 - **No server to run.** One Cloudflare Worker, a D1 database and an R2
   bucket. No egress fees for streaming.
@@ -22,7 +21,7 @@ connects to.
 ```
                       Cloudflare Access (Google sign-in / aura-app service token)
                                          │
- Browser / Aura ──► books.phnxlabs.dev ──┴─► Worker ─┬─ fetch:     web player + /api/v1
+ Browser / Aura ──► your custom domain ──┴─► Worker ─┬─ fetch:     web player + /api/v1
                                                      ├─ queue:     R2 events → folder scans
  rclone / Upload ──► R2 auraweb-library ──events──►  │             podcast downloads
                        audiobooks/ podcasts/         └─ scheduled: feeds, housekeeping
@@ -97,14 +96,42 @@ connects to.
 | Contributor | Also upload, add podcasts, edit details, scan the library, see ingest status           |
 | Admin       | Also delete books and shows, manage people and everyone's devices, undo anyone's edits |
 
-## Getting it running in Cloudflare
+## Deploying to Cloudflare
 
-1. [docs/deployment.md](docs/deployment.md): resources, Access, deploy,
-   secrets, costs (about $6.65/month at 120 GB).
+AuraWeb deploys from GitHub through the Cloudflare dashboard (Workers
+Builds). Fork or copy this repository, then:
+
+1. **Create the resources** in the dashboard: a D1 database `auraweb`, an
+   R2 bucket `auraweb-library`, the queues `auraweb-events`,
+   `auraweb-jobs` and `auraweb-dlq`, and R2 event notifications for
+   `audiobooks/` and `podcasts/`.
+2. **Set up Cloudflare Access** for the hostname you'll use, before the
+   first deploy, with Google sign-in for people and a service token for
+   the Aura app.
+3. **Connect the repository**: Workers & Pages → Create → Import a
+   repository, with these settings:
+
+   | Setting         | Value                                                                  |
+   | --------------- | ---------------------------------------------------------------------- |
+   | Build command   | `npm run configure:deploy && npm run build`                            |
+   | Deploy command  | `npm run db:migrate:remote && npx wrangler deploy`                     |
+   | Build variables | `AURAWEB_DOMAIN`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `D1_DATABASE_ID` |
+
+4. **Add the secrets** under the Worker's Settings → Variables and Secrets:
+   `ADMIN_EMAILS`, `TOKEN_SIGNING_KEY` and the Aura service token.
+
+After that, every push to `main` deploys. Your domain, Access team and
+database id live only in the dashboard: `wrangler.jsonc` holds placeholders,
+and the build fills them in from the build variables.
+
+The full walk-through:
+
+1. [docs/deployment.md](docs/deployment.md): resources, connecting the
+   repository, secrets, costs (about $6.65/month at 120 GB).
 2. [docs/zero-trust-setup.md](docs/zero-trust-setup.md): Google sign-in,
    the Aura service token, WAF challenge and rate limit.
-3. [docs/migration.md](docs/migration.md): one-time copy of the library
-   from SILVERBOX with rclone.
+3. [docs/migration.md](docs/migration.md): one-time copy of an existing
+   Audiobookshelf library with rclone.
 4. [docs/qa-checklist.md](docs/qa-checklist.md): what to check by hand on
    the live site before retiring Audiobookshelf.
 
@@ -172,7 +199,8 @@ request.
 | `npm run probe -- --book <root> <folder>…` | Preview exactly how a book folder will be indexed, before uploading                            |
 | `npm run seed:dev`                         | Fill the local library with sample books, a podcast and listening history                      |
 | `npm run --silent openapi > openapi.json`  | Print the API's OpenAPI 3.1 document (also served at `/api/v1/openapi.json`)                   |
-| `npm run setup:cloudflare`                 | Create the Cloudflare resources (see deployment.md)                                            |
+| `npm run setup:cloudflare`                 | Optional: create the Cloudflare resources from a terminal instead of the dashboard             |
+| `npm run configure:deploy`                 | Fill your deployment's values into `wrangler.jsonc` from environment variables (build step)    |
 
 ## Project layout
 

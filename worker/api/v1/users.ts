@@ -39,7 +39,7 @@ import { badRequest, notFound } from "../../lib/errors";
 import { errorResponses, jsonBody, jsonResponse } from "./helpers";
 
 const ACCESS_REMINDER =
-  "Also add this email to the Access policy for books.phnxlabs.dev (Zero Trust → Access → Applications), or they can't reach the site.";
+  "Also add this email to the site's Access policy (Zero Trust → Access → Applications), or they can't reach the site.";
 
 const guard = requirePermission("users.manage");
 

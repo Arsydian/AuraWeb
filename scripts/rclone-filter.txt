@@ -1,6 +1,6 @@
 # rclone filter for the one-time library upload (docs/migration.md).
 #
-#   rclone copy "\\SILVERBOX\Audiobooks" r2:auraweb-library/audiobooks --filter-from scripts/rclone-filter.txt
+#   rclone copy "\\NAS\Audiobooks" r2:auraweb-library/audiobooks --filter-from scripts/rclone-filter.txt
 #
 # Paths starting with "/" are relative to the folder being copied. Everything
 # not excluded here is uploaded: audio, cover images, metadata.json, .txt

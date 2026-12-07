@@ -1,14 +1,14 @@
 /**
  * Cloudflare Access (Zero Trust) token verification.
  *
- * Access sits in front of books.phnxlabs.dev and only lets two kinds of caller
+ * Access sits in front of the site and only lets two kinds of caller
  * through: household Google accounts (browser) and the Aura service token. As
  * defence in depth, the Worker also verifies the signed JWT Access attaches to
  * each request (`Cf-Access-Jwt-Assertion` header, or the `CF_Authorization`
  * cookie), so the API stays closed even if Access were misconfigured.
  *
  * Checks: RS256 signature against the team's public keys, audience (AUD tag),
- * issuer and expiry. Adapted from bg.phnxlabs, extended for service tokens.
+ * issuer and expiry. Also handles service tokens.
  */
 import { base64ToBytes, base64UrlToString, toBuffer } from "../lib/bytes";
 
@@ -34,7 +34,7 @@ interface JwtPayload {
 }
 
 export interface VerifyOptions {
-  /** e.g. "phnxlabs.cloudflareaccess.com" */
+  /** e.g. "your-team.cloudflareaccess.com" */
   teamDomain: string;
   /** Accepted AUD tags. */
   audiences: string[];

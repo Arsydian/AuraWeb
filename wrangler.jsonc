@@ -1,12 +1,12 @@
 /**
- * Cloudflare Worker configuration for books.phnxlabs.dev (AuraWeb).
+ * Cloudflare Worker configuration for AuraWeb.
  *
  * One Worker does everything:
  *   fetch     — the web player (static assets) and the JSON API under /api/*
  *   queue     — R2 upload events, folder scans, podcast downloads, failures
  *   scheduled — hourly podcast feed checks and housekeeping
  *
- * Secrets (set with `wrangler secret put NAME`, never here — vars are committed):
+ * Secrets (Worker → Settings → Variables and Secrets in the dashboard, never here):
  *   ADMIN_EMAILS               comma-separated emails that are always admins
  *   TOKEN_SIGNING_KEY          random 32+ byte string; signs Aura access tokens
  *   AURA_SERVICE_TOKEN_ID      Access service token Client ID (shown in the pairing QR)
@@ -15,8 +15,11 @@
  *   online"; works without one), POSTLET_URL, POSTLET_API_KEY, POSTLET_FROM_ADDRESS,
  *   POSTLET_ACCESS_CLIENT_ID, POSTLET_ACCESS_CLIENT_SECRET (invite emails).
  *
- * `npm run setup:cloudflare` creates the D1 database, R2 bucket, queues and R2
- * event notifications, then prints the database id to paste below.
+ * This repository is public, so the values that identify a deployment are
+ * placeholders here: the hostname (books.example.com), the Zero Trust team,
+ * the Access AUD tag and the D1 database id. Workers Builds fills them in from
+ * build variables before building (`npm run configure:deploy`, see
+ * scripts/configure-deploy.ts and docs/deployment.md). Don't commit real ones.
  */
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -29,7 +32,8 @@
   // Cloudflare Access. workers.dev and preview URLs would bypass Access.
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "books.phnxlabs.dev", "custom_domain": true }],
+  // Filled in from the AURAWEB_DOMAIN build variable.
+  "routes": [{ "pattern": "books.example.com", "custom_domain": true }],
 
   // Static files are served without invoking the Worker; only API routes run
   // Worker code. Unknown paths fall back to index.html (single-page app).
@@ -49,7 +53,7 @@
     {
       "binding": "DB",
       "database_name": "auraweb",
-      // Replace with the id printed by `npm run setup:cloudflare`.
+      // Filled in from the D1_DATABASE_ID build variable. Local dev ignores it.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations",
     },
@@ -102,13 +106,14 @@
 
   "observability": { "enabled": true },
 
+  // All three are filled in from build variables at deploy time.
   "vars": {
-    // Zero Trust team domain (same organization as bg.phnxlabs.dev).
-    "ACCESS_TEAM_DOMAIN": "phnxlabs.cloudflareaccess.com",
+    // Zero Trust team domain (ACCESS_TEAM_DOMAIN build variable).
+    "ACCESS_TEAM_DOMAIN": "your-team.cloudflareaccess.com",
     // Comma-separated Application Audience (AUD) tag(s) of the Access app that
-    // protects books.phnxlabs.dev. Paste it from Zero Trust after creating the app.
+    // protects the site (ACCESS_AUD build variable).
     "ACCESS_AUD": "replace-with-access-aud-tag",
-    // Public URL, used in pairing QR codes and invite emails.
-    "PUBLIC_URL": "https://books.phnxlabs.dev",
+    // Public URL, used in pairing QR codes and invite emails (from AURAWEB_DOMAIN).
+    "PUBLIC_URL": "https://books.example.com",
   },
 }

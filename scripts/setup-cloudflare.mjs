@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 /**
- * One-time Cloudflare setup for AuraWeb, using your logged-in wrangler.
+ * Optional command-line alternative to the dashboard steps in
+ * docs/deployment.md, using your logged-in wrangler.
  *
  *   npm run setup:cloudflare             create D1, R2, queues and R2 event notifications
  *   npm run setup:cloudflare -- secrets  set the Worker's secrets (after the first deploy)
  *
- * Safe to re-run: anything that already exists is left alone. The D1 database
- * id is written into wrangler.jsonc in place of the placeholder.
+ * Safe to re-run: anything that already exists is left alone. It prints the D1
+ * database id for the D1_DATABASE_ID build variable; nothing is written to the
+ * repository, which is public.
  *
  * What it does NOT do (dashboard steps, see docs/zero-trust-setup.md):
  * the Access application, Google login, the aura-app service token, WAF rules.
  */
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 
 const DB_NAME = "auraweb";
@@ -21,8 +22,6 @@ const BUCKET = "auraweb-library";
 const QUEUES = ["auraweb-events", "auraweb-jobs", "auraweb-dlq"];
 /** Only these prefixes notify; AuraWeb's own _derived/ covers never do. */
 const NOTIFY_PREFIXES = ["audiobooks/", "podcasts/"];
-const CONFIG = new URL("../wrangler.jsonc", import.meta.url);
-const PLACEHOLDER_ID = "00000000-0000-0000-0000-000000000000";
 
 // On Windows, npx is a .cmd shim that needs a shell.
 const isWindows = process.platform === "win32";
@@ -61,7 +60,7 @@ function createIfMissing(label, args) {
   }
 }
 
-/** Create the D1 database (or find it) and put its id in wrangler.jsonc. */
+/** Create the D1 database (or find it) and print its id. */
 function setupDatabase() {
   console.log("D1 database");
   const list = JSON.parse(wrangler(["d1", "list", "--json"]));
@@ -75,13 +74,7 @@ function setupDatabase() {
     db = { uuid: id };
     console.log(`  ✓ created ${DB_NAME}`);
   }
-  const config = readFileSync(CONFIG, "utf8");
-  if (config.includes(PLACEHOLDER_ID)) {
-    writeFileSync(CONFIG, config.replace(PLACEHOLDER_ID, db.uuid));
-    console.log(`  ✓ wrote database_id ${db.uuid} to wrangler.jsonc`);
-  } else if (!config.includes(db.uuid)) {
-    console.log(`  ! wrangler.jsonc has a different database_id; expected ${db.uuid}`);
-  }
+  console.log(`  → D1_DATABASE_ID build variable: ${db.uuid}`);
 }
 
 /** Bucket, queues, and the R2 → queue notification rules. */
@@ -121,13 +114,13 @@ async function ask(rl, question, { required = true } = {}) {
   }
 }
 
-/** Set Worker secrets (run after the first `npm run deploy`). */
+/** Set Worker secrets (run after the first deploy). */
 async function setupSecrets() {
   let existing = [];
   try {
     existing = JSON.parse(wrangler(["secret", "list", "--format", "json"])).map((s) => s.name);
   } catch {
-    console.error("Couldn't list secrets. Deploy the Worker first (npm run deploy), then re-run this step.");
+    console.error("Couldn't list secrets. Deploy the Worker first (docs/deployment.md), then re-run this step.");
     process.exit(1);
   }
   const put = (name, value) => {
@@ -186,7 +179,7 @@ if (process.argv[2] === "secrets") {
   setupDatabase();
   setupStorageAndQueues();
   console.log(
-    "\nDone. Next: set ACCESS_AUD in wrangler.jsonc (docs/zero-trust-setup.md), " +
-      "`npm run deploy`, then `npm run setup:cloudflare -- secrets`.",
+    "\nDone. Next: set up Access (docs/zero-trust-setup.md), then connect the repository " +
+      "in the dashboard with the build variables (docs/deployment.md, step 4).",
   );
 }

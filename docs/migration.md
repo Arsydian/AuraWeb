@@ -1,19 +1,25 @@
 # Moving the library into AuraWeb
 
-A one-time copy of `\\SILVERBOX\Audiobooks` into the R2 bucket. AuraWeb
-indexes each book automatically as its files arrive. After this, add new
-books from the web **Upload** page.
+A one-time copy of an existing audiobook library, such as the folder
+Audiobookshelf reads, into the R2 bucket. AuraWeb indexes each book
+automatically as its files arrive. After this, add new books from the web
+**Upload** page.
+
+The examples use `\\NAS\Audiobooks` for the library folder; use your own
+path (a network share or a local folder). They assume podcasts are in a
+`00 Podcasts` folder and ebooks in `01 eBooks`; if yours are elsewhere,
+change the commands and `scripts/rclone-filter.txt` to match.
 
 Plan on an evening for setup and a test batch, then let the full copy run
 overnight. At 120 GB, the upload takes about 3 hours at 100 Mbit/s upload
 speed, or 13 hours at 20 Mbit/s.
 
-SILVERBOX is only ever read. `rclone copy` adds files to R2 and never
-changes or deletes anything at the source.
+The source is only ever read. `rclone copy` adds files to R2 and never
+changes or deletes anything there.
 
 ## What goes where
 
-| On SILVERBOX                 | In R2 (`auraweb-library`)               |
+| In your library              | In R2 (`auraweb-library`)               |
 | ---------------------------- | --------------------------------------- |
 | `Author\Series\[02] Title\…` | `audiobooks/Author/Series/[02] Title/…` |
 | `Author\Title\…`             | `audiobooks/Author/Title/…`             |
@@ -49,10 +55,8 @@ These files are **left out** by `scripts/rclone-filter.txt`:
 | `*.license.json`             | Audible license keys for those `.aaxc` files. Keep them private      |
 | `sync.ffs_db` and OS clutter | Not part of the library                                              |
 
-Two books on SILVERBOX are only `.aaxc` today: _Redwood_ (Ben Macintyre)
-and _The Strength of the Few_ (James Islington). Convert them to `.m4b`
-with the tool you used for the others, then upload the `.m4b` from the
-**Upload** page. If you copy a `.aaxc` anyway, its book shows as
+Convert any book you only have as `.aaxc` to `.m4b` first, then upload
+the `.m4b` from the **Upload** page. If you copy a `.aaxc` anyway, its book shows as
 "unsupported" on the **Ingest** page instead of in the library.
 
 ## 1. Preview a few books (optional)
@@ -60,7 +64,7 @@ with the tool you used for the others, then upload the `.m4b` from the
 See exactly how AuraWeb will read a folder, before anything is uploaded:
 
 ```powershell
-npm run probe -- --book "\\SILVERBOX\Audiobooks" "Andy Weir/Project Hail Mary"
+npm run probe -- --book "\\NAS\Audiobooks" "Andy Weir/Project Hail Mary"
 ```
 
 It prints the title, people, series, track order, chapters and cover the
@@ -130,7 +134,7 @@ Run the commands from the AuraWeb folder, so `scripts/rclone-filter.txt` is
 found. Start with one author:
 
 ```powershell
-rclone copy "\\SILVERBOX\Audiobooks\Andy Weir" "r2:auraweb-library/audiobooks/Andy Weir" --filter-from scripts/rclone-filter.txt --s3-no-check-bucket --progress
+rclone copy "\\NAS\Audiobooks\Andy Weir" "r2:auraweb-library/audiobooks/Andy Weir" --filter-from scripts/rclone-filter.txt --s3-no-check-bucket --progress
 ```
 
 About a minute after the last file lands, the books should appear in the
@@ -142,14 +146,14 @@ chapters and narrator, then play and seek.
 First a dry run, which lists what would be copied without copying it:
 
 ```powershell
-rclone copy "\\SILVERBOX\Audiobooks" r2:auraweb-library/audiobooks --filter-from scripts/rclone-filter.txt --s3-no-check-bucket --dry-run
+rclone copy "\\NAS\Audiobooks" r2:auraweb-library/audiobooks --filter-from scripts/rclone-filter.txt --s3-no-check-bucket --dry-run
 ```
 
 Scroll through: no `01 eBooks`, `00 Podcasts`, `.aaxc` or `.license.json`
 paths should appear. Then the real copy:
 
 ```powershell
-rclone copy "\\SILVERBOX\Audiobooks" r2:auraweb-library/audiobooks --filter-from scripts/rclone-filter.txt --s3-no-check-bucket --transfers 4 --progress --log-file migration.log --log-level INFO
+rclone copy "\\NAS\Audiobooks" r2:auraweb-library/audiobooks --filter-from scripts/rclone-filter.txt --s3-no-check-bucket --transfers 4 --progress --log-file migration.log --log-level INFO
 ```
 
 - **Stopping and resuming:** stop with Ctrl+C at any time. Run the same
@@ -164,7 +168,7 @@ rclone copy "\\SILVERBOX\Audiobooks" r2:auraweb-library/audiobooks --filter-from
 Then the podcasts:
 
 ```powershell
-rclone copy "\\SILVERBOX\Audiobooks\00 Podcasts" r2:auraweb-library/podcasts --filter-from scripts/rclone-filter.txt --s3-no-check-bucket --progress
+rclone copy "\\NAS\Audiobooks\00 Podcasts" r2:auraweb-library/podcasts --filter-from scripts/rclone-filter.txt --s3-no-check-bucket --progress
 ```
 
 Each show folder becomes a podcast. Episode titles come from the files'
@@ -190,7 +194,7 @@ source files.
 Compare file counts and sizes on both sides:
 
 ```powershell
-rclone size "\\SILVERBOX\Audiobooks" --filter-from scripts/rclone-filter.txt
+rclone size "\\NAS\Audiobooks" --filter-from scripts/rclone-filter.txt
 ```
 
 ```powershell
@@ -200,7 +204,7 @@ rclone size r2:auraweb-library/audiobooks --s3-no-check-bucket
 List anything that's missing or a different size in R2:
 
 ```powershell
-rclone check "\\SILVERBOX\Audiobooks" r2:auraweb-library/audiobooks --filter-from scripts/rclone-filter.txt --s3-no-check-bucket --one-way --size-only
+rclone check "\\NAS\Audiobooks" r2:auraweb-library/audiobooks --filter-from scripts/rclone-filter.txt --s3-no-check-bucket --one-way --size-only
 ```
 
 Then open **Settings → Ingest** on the website. Every book folder is listed

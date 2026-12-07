@@ -22,11 +22,11 @@ export interface Env {
   RL_WRITE: RateLimit;
 
   // ─── Cloudflare Access (Zero Trust) ───────────────────────────────────────
-  /** Team domain, e.g. "phnxlabs.cloudflareaccess.com". */
+  /** Team domain, e.g. "your-team.cloudflareaccess.com". */
   ACCESS_TEAM_DOMAIN: string;
   /** Comma-separated Access application AUD tags accepted by the Worker. */
   ACCESS_AUD: string;
-  /** Public URL of the site, e.g. "https://books.phnxlabs.dev". */
+  /** Public URL of the site, e.g. "https://books.example.com". */
   PUBLIC_URL: string;
 
   // ─── Secrets ──────────────────────────────────────────────────────────────
@@ -45,8 +45,8 @@ export interface Env {
    */
   GOOGLE_BOOKS_API_KEY?: string;
 
-  // ─── Postlet (optional: outbound invite emails, same as bg.phnxlabs) ─────
-  /** Base URL of your Postlet Worker, e.g. "https://mail.phnxlabs.dev". */
+  // ─── Postlet (optional: outbound invite emails) ─────
+  /** Base URL of your Postlet Worker, e.g. "https://mail.example.com". */
   POSTLET_URL?: string;
   /** Secret. Postlet agent API key (plt_...). */
   POSTLET_API_KEY?: string;

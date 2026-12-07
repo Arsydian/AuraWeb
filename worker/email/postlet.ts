@@ -1,6 +1,6 @@
 /**
- * Outbound email through your Postlet Worker (/api/v1/messages/send) — the
- * same client bg.phnxlabs uses. Supports bearer agent API keys (`plt_...`),
+ * Outbound email through your Postlet Worker (/api/v1/messages/send).
+ * Supports bearer agent API keys (`plt_...`),
  * optional Cloudflare Access service tokens and an optional shared secret.
  */
 import type { Env } from "../env";

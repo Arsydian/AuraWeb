@@ -19,14 +19,14 @@ there.
       route's permission was reviewed and is covered by tests.)
 - [ ] A contributor can upload, edit and subscribe, but has no Delete, no
       People page, and no Unsubscribe.
-- [ ] `https://books.phnxlabs.dev/api/v1/me` without signing in returns
+- [ ] `https://<your hostname>/api/v1/me` without signing in returns
       Access's login page, not JSON.
 
 ## Playback (web)
 
 - [ ] Desktop Chrome: a single-file `.m4b` plays, chapter jumps work, and
       scrubbing to the end is instant.
-- [ ] Android Chrome: a multi-file book (such as _The Running Grave_) plays
+- [ ] Android Chrome: a multi-file book plays
       across file boundaries without a gap.
 - [ ] Android Chrome: lock-screen controls work, and the position carries
       over to desktop (reload there).
@@ -48,7 +48,7 @@ there.
 
 ## Podcasts
 
-- [ ] Subscribe to _Astonishing Legends_ after its folder has been copied
+- [ ] Subscribe to a show after its folder has been copied
       and scanned. The preview says its files are already in the library,
       existing episodes are matched (not downloaded again), and the newest
       episode downloads.

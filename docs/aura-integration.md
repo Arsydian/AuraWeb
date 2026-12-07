@@ -62,7 +62,7 @@ holds a setup string:
 
 ```
 aura1:<base64url(JSON)>
-JSON = { "v": 1, "url": "https://books.phnxlabs.dev", "clientId": "…", "clientSecret": "…", "code": "K7QX-M2PD" }
+JSON = { "v": 1, "url": "https://books.example.com", "clientId": "…", "clientSecret": "…", "code": "K7QX-M2PD" }
 ```
 
 `clientId` and `clientSecret` are the Cloudflare Access service token for

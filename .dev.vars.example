@@ -1,5 +1,5 @@
 # Local development settings for `npm run dev`. Copy to .dev.vars (git-ignored).
-# Production values are Cloudflare secrets — see docs/deployment.md.
+# Production values are Cloudflare secrets and build variables — see docs/deployment.md.
 
 # On localhost there's no Cloudflare Access in front of the Worker; this email
 # stands in for the signed-in Google account. Ignored on any other host.
@@ -16,3 +16,7 @@ AURA_SERVICE_TOKEN_SECRET=dev-client-secret
 # Optional. Google Books search ("Find details online") works without a key,
 # but the keyless quota is shared with everyone and often runs out.
 # GOOGLE_BOOKS_API_KEY=
+
+# Optional. The site address put in pairing QR codes and invite emails.
+# wrangler.jsonc has a placeholder; Vite prints the real local address.
+# PUBLIC_URL=http://localhost:5173
