@@ -179,30 +179,46 @@ interface ItunesPodcast {
   trackCount?: number;
 }
 
-/**
- * Search Apple's podcast directory (no key needed). Shows without a public
- * feed (Apple-exclusive subscriptions) are left out: there's nothing to fetch.
- * @throws FeedError when the directory can't be reached
- */
-export async function searchDirectory(term: string, fetchFn: FetchFn = defaultFetch): Promise<DirectoryShow[]> {
-  const url = `https://itunes.apple.com/search?${new URLSearchParams({
-    media: "podcast",
-    entity: "podcast",
-    limit: "25",
-    term,
-  })}`;
+interface FyydPodcast {
+  title?: string;
+  author?: string;
+  xmlURL?: string;
+  imgURL?: string;
+  layoutImageURL?: string;
+  thumbImageURL?: string;
+  episode_count?: number;
+}
+
+type DirectoryLookup = { ok: true; shows: DirectoryShow[] } | { ok: false; reason: string };
+
+async function fetchDirectoryJson<T>(url: string, fetchFn: FetchFn): Promise<{ ok: true; data: T } | { ok: false; reason: string }> {
   let res: Response;
   try {
     res = await fetchFn(url, {
       headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
       signal: AbortSignal.timeout(15_000),
     });
-  } catch {
-    throw new FeedError("Apple Podcasts search didn't answer. Try again, or paste the feed URL.", true);
+  } catch (err) {
+    return { ok: false, reason: String(err) };
   }
-  if (!res.ok) throw new FeedError(`Apple Podcasts search answered HTTP ${res.status}. Try again in a minute.`, true);
-  const body = (await res.json()) as { results?: ItunesPodcast[] };
-  return (body.results ?? [])
+  if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
+  try {
+    return { ok: true, data: (await res.json()) as T };
+  } catch (err) {
+    return { ok: false, reason: String(err) };
+  }
+}
+
+async function searchAppleDirectory(term: string, fetchFn: FetchFn): Promise<DirectoryLookup> {
+  const url = `https://itunes.apple.com/search?${new URLSearchParams({
+    media: "podcast",
+    entity: "podcast",
+    limit: "25",
+    term,
+  })}`;
+  const res = await fetchDirectoryJson<{ results?: ItunesPodcast[] }>(url, fetchFn);
+  if (!res.ok) return res;
+  const shows = (res.data.results ?? [])
     .filter((r): r is ItunesPodcast & { feedUrl: string; collectionName: string } => !!r.feedUrl && !!r.collectionName)
     .map((r) => ({
       title: r.collectionName,
@@ -212,4 +228,41 @@ export async function searchDirectory(term: string, fetchFn: FetchFn = defaultFe
       genre: r.primaryGenreName ?? null,
       episodeCount: typeof r.trackCount === "number" ? r.trackCount : null,
     }));
+  return { ok: true, shows };
+}
+
+async function searchFyydDirectory(term: string, fetchFn: FetchFn): Promise<DirectoryLookup> {
+  const url = `https://api.fyyd.de/0.2/search/podcast?${new URLSearchParams({
+    term,
+    count: "25",
+  })}`;
+  const res = await fetchDirectoryJson<{ data?: FyydPodcast[] }>(url, fetchFn);
+  if (!res.ok) return res;
+  const shows = (res.data.data ?? [])
+    .filter((r): r is FyydPodcast & { xmlURL: string; title: string } => !!r.xmlURL && !!r.title)
+    .map((r) => ({
+      title: r.title,
+      author: r.author || null,
+      feedUrl: r.xmlURL,
+      coverUrl: r.imgURL || r.layoutImageURL || r.thumbImageURL || null,
+      genre: null,
+      episodeCount: typeof r.episode_count === "number" ? r.episode_count : null,
+    }));
+  return { ok: true, shows };
+}
+
+/**
+ * Search Apple's podcast directory (no key needed), falling back to fyyd when
+ * Apple rate-limits or errors. Shows without a public feed are left out.
+ * @throws FeedError when neither directory can be reached
+ */
+export async function searchDirectory(term: string, fetchFn: FetchFn = defaultFetch): Promise<DirectoryShow[]> {
+  const apple = await searchAppleDirectory(term, fetchFn);
+  if (apple.ok) return apple.shows;
+
+  console.warn(JSON.stringify({ event: "podcast_search_fallback", provider: "apple", reason: apple.reason }));
+  const fyyd = await searchFyydDirectory(term, fetchFn);
+  if (fyyd.ok) return fyyd.shows;
+
+  throw new FeedError("Podcast directory search is temporarily unavailable. Try again in a minute, or paste the feed URL.", true);
 }

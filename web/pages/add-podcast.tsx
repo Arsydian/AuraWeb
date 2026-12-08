@@ -22,7 +22,7 @@ import { plainText } from "../lib/text";
 import { showToast } from "../lib/toast";
 
 /** Wait this long after the last keystroke before searching (the directory is rate-limited). */
-const DEBOUNCE_MS = 350;
+const DEBOUNCE_MS = 500;
 
 /** "Download now" choices: how many of the newest episodes to fetch right away. */
 const DOWNLOAD_NOW = [0, 1, 3, 5, 10];

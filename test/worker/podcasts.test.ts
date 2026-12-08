@@ -373,6 +373,45 @@ describe("subscribe", () => {
     ]);
     await callJson(listener.caller, `/api/v1/podcasts/search?term=x`, { expect: 403 });
   });
+
+  it("falls back to fyyd when Apple Podcasts rate-limits (429)", async () => {
+    mockWeb({
+      "https://itunes.apple.com/search": () => new Response("", { status: 429 }),
+      "https://api.fyyd.de/0.2/search/podcast": () =>
+        Response.json({
+          data: [
+            {
+              title: "Fallback Show",
+              author: "Host",
+              xmlURL: "https://feeds.example/fallback.xml",
+              imgURL: "https://img.example/cover.jpg",
+              episode_count: 12,
+            },
+            { title: "No Feed" },
+          ],
+        }),
+    });
+    const search = await callJson(contributor.caller, `/api/v1/podcasts/search?term=fallback`);
+    expect(search.results).toEqual([
+      {
+        title: "Fallback Show",
+        author: "Host",
+        feedUrl: "https://feeds.example/fallback.xml",
+        coverUrl: "https://img.example/cover.jpg",
+        genre: null,
+        episodeCount: 12,
+        subscribedItemId: null,
+      },
+    ]);
+  });
+
+  it("returns 502 when both podcast directories fail", async () => {
+    mockWeb({
+      "https://itunes.apple.com/search": () => new Response("", { status: 429 }),
+      "https://api.fyyd.de/0.2/search/podcast": () => new Response("", { status: 500 }),
+    });
+    await callJson(contributor.caller, `/api/v1/podcasts/search?term=down`, { expect: 502 });
+  });
 });
 
 // ─── Downloads ──────────────────────────────────────────────────────────────
