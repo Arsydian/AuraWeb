@@ -57,7 +57,8 @@ async function verifyAccess(request: Request, env: Env, now: number): Promise<Ac
       teamDomain: env.ACCESS_TEAM_DOMAIN,
       audiences: parseAudiences(env.ACCESS_AUD),
       now,
-      fetchFn: fetch,
+      // Wrap globalThis.fetch: calling global fetch as options.fetchFn(...) throws "Illegal invocation" in workerd.
+      fetchFn: (input, init) => globalThis.fetch(input, init),
       jwks: accessTestHooks.jwks,
     });
   } catch (err) {

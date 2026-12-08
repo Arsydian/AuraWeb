@@ -55,7 +55,8 @@ async function getJwks(options: VerifyOptions, forceRefresh: boolean): Promise<J
   if (options.jwks) return options.jwks;
   const cached = jwksCache.get(options.teamDomain);
   if (cached && !forceRefresh && options.now - cached.fetchedAt < JWKS_TTL_MS) return cached.jwks;
-  const response = await options.fetchFn(`https://${options.teamDomain}/cdn-cgi/access/certs`);
+  const { fetchFn } = options;
+  const response = await fetchFn(`https://${options.teamDomain}/cdn-cgi/access/certs`);
   if (!response.ok) throw new AccessError(`Could not load Access keys (${response.status})`);
   const jwks = (await response.json()) as Jwks;
   jwksCache.set(options.teamDomain, { jwks, fetchedAt: options.now });

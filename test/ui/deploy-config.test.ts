@@ -63,7 +63,7 @@ describe("applyDeployValues", () => {
   });
 
   it("fails loudly if the config no longer has the expected fields", () => {
-    const noRoute = CONFIG.replace(/"routes".*\n/, "");
+    const noRoute = CONFIG.replace(/"routes".*\r?\n/, "");
     expect(() => applyDeployValues(noRoute, VALUES)).toThrow(/custom-domain route/);
   });
 });
