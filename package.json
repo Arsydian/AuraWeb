@@ -1,7 +1,7 @@
 {
   "name": "auraweb",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Serverless audiobook and podcast streaming on Cloudflare Workers, R2 and D1 — the backend and web player for Aura.",
   "type": "module",
   "scripts": {
