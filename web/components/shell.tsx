@@ -76,7 +76,7 @@ function NavRail({ path }: { path: string }) {
   return (
     <nav aria-label="Main" class="fixed inset-y-0 left-0 z-30 hidden w-24 flex-col items-center gap-2 py-6 md:flex">
       <a href="/" class="mb-6" aria-label="AuraWeb home">
-        <img src="/icon.svg" alt="" width={48} height={48} class="size-12" />
+        <img src="/logo.webp" alt="" width={48} height={48} class="size-12" />
       </a>
       {DESTINATIONS.map((d) => {
         const active = d.matches(path);
@@ -156,7 +156,7 @@ function SignedOutPrompt() {
       aria-labelledby="signed-out-title"
     >
       <div class="glass flex max-w-sm flex-col items-center gap-4 rounded-card p-8 text-center">
-        <img src="/icon.svg" alt="" class="size-16" />
+        <img src="/logo.webp" alt="" width={64} height={64} class="size-16" />
         <h2 id="signed-out-title" class="title-md">
           Signed out
         </h2>

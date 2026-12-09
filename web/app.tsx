@@ -104,7 +104,7 @@ function NavigationTracker() {
 function Splash() {
   return (
     <div class="grid min-h-dvh place-items-center" role="status" aria-label="Loading">
-      <img src="/icon.svg" alt="" width={96} height={96} class="size-24 motion-safe:animate-pulse" />
+      <img src="/logo.webp" alt="" width={96} height={96} class="size-24 motion-safe:animate-pulse" />
     </div>
   );
 }
