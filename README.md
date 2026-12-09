@@ -16,6 +16,18 @@ domain, and the backend the Aura app (a separate repository) connects to.
 - **Private.** Everything sits behind Cloudflare Access: Google sign-in for
   browsers, a service token plus per-device tokens for Aura.
 
+## Screenshots
+
+![AuraWeb library home](docs/screenshots/home.png)
+
+| Book details & chapters | Now playing |
+| --- | --- |
+| ![Book details and chapters](docs/screenshots/book.png) | ![Now playing player](docs/screenshots/now-playing.png) |
+
+| Podcasts | Listening stats |
+| --- | --- |
+| ![Podcast show and episodes](docs/screenshots/podcasts.png) | ![Listening stats and streaks](docs/screenshots/stats.png) |
+
 ## How it works
 
 ```
