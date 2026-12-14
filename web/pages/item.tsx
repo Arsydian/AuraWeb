@@ -25,7 +25,7 @@ import {
 } from "../components/podcast";
 import { Confirm, Sheet } from "../components/sheet";
 import { AuraBackground, BackButton, Chip, ErrorState, Page, PageLoading } from "../components/ui";
-import { api, errorMessage } from "../lib/api";
+import { API, api, errorMessage } from "../lib/api";
 import {
   formatBytes,
   formatClock,
@@ -102,13 +102,15 @@ async function progressAction(itemId: string, action: () => Promise<void>, done:
 
 // ─── Book ───────────────────────────────────────────────────────────────────
 
-function BookView({ book }: { book: ItemDetail }) {
+export function BookView({ book }: { book: ItemDetail }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const isCurrent = current.value?.key === book.id;
   const progress = book.progress;
   const series = book.series[0];
   const playable = book.status === "ready" && book.tracks.length > 0;
+  const canDownload = can("book.download") && book.tracks.length > 0;
+  const downloadHref = `${API}/items/${encodeURIComponent(book.id)}/download`;
   const status = progressLabel(progress);
   const description = book.description ? plainText(book.description) : "";
 
@@ -210,15 +212,31 @@ function BookView({ book }: { book: ItemDetail }) {
           )}
 
           {playable ? (
-            <button type="button" class="btn-glow mt-7 w-full text-base md:w-auto md:min-w-64" onClick={onPlay}>
-              <Icon name={isCurrent && isPlaying.value ? "pause" : "play"} size={24} />
-              {playLabel}
-            </button>
+            <div class="mt-7 flex flex-wrap items-center gap-3">
+              <button type="button" class="btn-glow w-full text-base md:w-auto md:min-w-64" onClick={onPlay}>
+                <Icon name={isCurrent && isPlaying.value ? "pause" : "play"} size={24} />
+                {playLabel}
+              </button>
+              {canDownload && (
+                <a href={downloadHref} download class="btn-ghost w-full text-base md:w-auto">
+                  <Icon name="download" size={22} />
+                  Download
+                </a>
+              )}
+            </div>
           ) : (
-            <p class="mt-7 flex items-start gap-3 rounded-panel border border-error/30 bg-error-container/20 p-4 text-sm">
-              <Icon name="error" size={20} class="mt-0.5 text-error" />
-              <span>{book.statusDetail ?? "This book's files can't be played."}</span>
-            </p>
+            <>
+              <p class="mt-7 flex items-start gap-3 rounded-panel border border-error/30 bg-error-container/20 p-4 text-sm">
+                <Icon name="error" size={20} class="mt-0.5 text-error" />
+                <span>{book.statusDetail ?? "This book's files can't be played."}</span>
+              </p>
+              {canDownload && (
+                <a href={downloadHref} download class="btn-ghost mt-4 w-full text-base md:w-auto">
+                  <Icon name="download" size={22} />
+                  Download
+                </a>
+              )}
+            </>
           )}
 
           {book.genres.length > 0 && (
@@ -240,6 +258,15 @@ function BookView({ book }: { book: ItemDetail }) {
 
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={book.title}>
         <div class="flex flex-col gap-1 pb-2">
+          {canDownload && (
+            <SheetAction
+              icon="download"
+              label="Download book"
+              href={downloadHref}
+              download
+              onClick={() => setMoreOpen(false)}
+            />
+          )}
           {!progress?.isFinished && (
             <SheetAction
               icon="doneAll"
@@ -279,7 +306,13 @@ function BookView({ book }: { book: ItemDetail }) {
 }
 
 /** One option in an actions sheet (a button, or a link with `href`). */
-function SheetAction(props: { icon: IconName; label: string; onClick?: () => void; href?: string }) {
+function SheetAction(props: {
+  icon: IconName;
+  label: string;
+  onClick?: () => void;
+  href?: string;
+  download?: boolean;
+}) {
   const cls = "flex items-center gap-4 rounded-[1rem] px-3 py-3 text-left hover:bg-silver/5";
   const inner = (
     <>
@@ -287,7 +320,7 @@ function SheetAction(props: { icon: IconName; label: string; onClick?: () => voi
     </>
   );
   return props.href ? (
-    <a href={props.href} class={cls}>
+    <a href={props.href} download={props.download} onClick={props.onClick} class={cls}>
       {inner}
     </a>
   ) : (
@@ -360,6 +393,7 @@ function Chapters({ book }: { book: ItemDetail }) {
 
 /** Publisher, dates, identifiers, files. */
 function Details({ book }: { book: ItemDetail }) {
+  const canDownload = can("book.download");
   const rows: Array<[string, string | null]> = [
     ["Publisher", book.publisher],
     ["Published", book.publishedDate ?? book.publishedYear],
@@ -394,10 +428,21 @@ function Details({ book }: { book: ItemDetail }) {
           <summary class="cursor-pointer select-none font-medium">Files</summary>
           <ol class="mt-3 flex flex-col gap-2 text-sm">
             {book.tracks.map((t) => (
-              <li key={t.id} class="flex gap-4">
+              <li key={t.id} class="flex items-center gap-4">
                 <span class="min-w-0 flex-1 truncate text-dim">{t.filename}</span>
                 <span class="tabular-nums text-dim">{formatClock(t.duration)}</span>
                 <span class="w-20 text-right tabular-nums text-dim">{formatBytes(t.size)}</span>
+                {canDownload && (
+                  <a
+                    href={`${API}/tracks/${encodeURIComponent(t.id)}/download`}
+                    download
+                    class="btn-icon -my-1.5 size-8"
+                    aria-label={`Download ${t.filename}`}
+                    title={`Download ${t.filename}`}
+                  >
+                    <Icon name="download" size={18} />
+                  </a>
+                )}
               </li>
             ))}
           </ol>

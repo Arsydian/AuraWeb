@@ -2,8 +2,9 @@
  * Roles and what each may do — the single source of truth for authorization.
  *
  *   listener     listens, syncs progress, sees own stats, pairs own devices
- *   contributor  + uploads books, subscribes to podcasts, edits/matches metadata,
- *                  rescans, views ingest status (never deletes, never manages users)
+ *   power_user   + downloads books, subscribes to podcasts, downloads episodes
+ *   contributor  + uploads books, edits/matches metadata, rescans, views ingest
+ *                  status (never deletes, never manages users)
  *   admin        + deletes, unsubscribes, manages users/roles, revokes anyone's
  *                  devices, undoes edits
  *
@@ -16,18 +17,12 @@ import type { AppEnv } from "../app";
 import { forbidden } from "../lib/errors";
 import type { Permission, Role } from "../../shared/schemas";
 
-/** Every permission, granted per role. Contributor ⊂ admin, listener ⊂ contributor. */
+/** Every permission, granted per role. listener ⊂ power_user ⊂ contributor ⊂ admin. */
 const LISTENER: Permission[] = ["listen"];
 
-const CONTRIBUTOR: Permission[] = [
-  ...LISTENER,
-  "upload",
-  "podcast.subscribe",
-  "podcast.download",
-  "metadata.edit",
-  "library.scan",
-  "library.ingest.view",
-];
+const POWER_USER: Permission[] = [...LISTENER, "book.download", "podcast.subscribe", "podcast.download"];
+
+const CONTRIBUTOR: Permission[] = [...POWER_USER, "upload", "metadata.edit", "library.scan", "library.ingest.view"];
 
 const ADMIN: Permission[] = [
   ...CONTRIBUTOR,
@@ -40,6 +35,7 @@ const ADMIN: Permission[] = [
 
 const GRANTS: Record<Role, ReadonlySet<Permission>> = {
   listener: new Set(LISTENER),
+  power_user: new Set(POWER_USER),
   contributor: new Set(CONTRIBUTOR),
   admin: new Set(ADMIN),
 };

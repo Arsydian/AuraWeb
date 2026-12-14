@@ -16,12 +16,13 @@ import { z } from "@hono/zod-openapi";
 
 // ─── Shared building blocks ──────────────────────────────────────────────────
 
-export const RoleSchema = z.enum(["listener", "contributor", "admin"]).openapi("Role");
+export const RoleSchema = z.enum(["listener", "power_user", "contributor", "admin"]).openapi("Role");
 export type Role = z.infer<typeof RoleSchema>;
 
 export const PermissionSchema = z
   .enum([
     "listen",
+    "book.download",
     "upload",
     "podcast.subscribe",
     "podcast.download",

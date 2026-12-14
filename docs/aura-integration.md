@@ -269,8 +269,8 @@ encrypted `.aaxc`; show the book but disable Play), `listenedSeconds`, and
   `downloading` or `failed`.
 - Aura can't play those. Show them dimmed with their status, or filter to
   `audioUrl != null`.
-- Asking for a download (`POST /episodes/{id}/download`) is for contributors
-  and is a nice-to-have, not needed for the first version.
+- Asking for a download (`POST /episodes/{id}/download`) is for power users
+  and contributors and is a nice-to-have, not needed for the first version.
 - Map `pubDate` → `publishedAt`.
 
 ## 4. Playback
@@ -392,7 +392,11 @@ Same flow as today, without the play session:
 
 1. `GET /items/{id}` for tracks, chapters and the cover URL.
 2. Download each `track.url` with dio and the auth headers, as `track_NNN.<ext>`
-   (the extension comes from `track.filename`).
+   (the extension comes from `track.filename`). `GET /tracks/{id}/audio`
+   works for all roles (including `listener`) for playback and offline caching;
+   web file-download endpoints (`GET /items/{id}/download` and
+   `GET /tracks/{id}/download`) require `book.download` (`power_user`,
+   `contributor`, or `admin`).
 3. Download `coverUrl` the same way, as `cover.img`.
 4. Write `manifest.json` as now, with `startOffset` and `duration` from the
    tracks.

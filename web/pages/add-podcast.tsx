@@ -71,7 +71,7 @@ export function AddPodcastPage() {
     return (
       <Page narrow>
         <SubPageHeader title="Add podcast" back="/podcasts" />
-        <p class="text-dim">Ask an admin for contributor access to add podcasts.</p>
+        <p class="text-dim">Ask an admin for Power User or Contributor access to add podcasts.</p>
       </Page>
     );
   }

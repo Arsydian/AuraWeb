@@ -32,11 +32,13 @@ import { recordingQueue } from "./helpers/queue";
 
 let admin: { id: string; caller: Caller };
 let contributor: { id: string; caller: Caller };
+let powerUser: { id: string; caller: Caller };
 let listener: { id: string; caller: Caller };
 
 beforeAll(async () => {
   admin = await makeUser("admin");
   contributor = await makeUser("contributor");
+  powerUser = await makeUser("power_user");
   listener = await makeUser("listener");
 });
 
@@ -715,5 +717,59 @@ describe("show settings", () => {
     const left = await env.LIBRARY.list({ prefix: `podcasts/${emptyTitle}/` });
     expect(left.objects).toEqual([]);
     await callJson(admin.caller, `/api/v1/podcasts/${empty.itemId}/feed`, { ...opts, expect: 404 });
+  });
+
+  it("allows power_user to search, preview, subscribe, manage feed settings, check and download episodes", async () => {
+    const t = tag();
+    const feedUrl = `https://feeds.example/pu-${t}.xml`;
+    const audioUrl = `https://cdn.example/pu-${t}/ep1.mp3`;
+    const mp3 = makeMp3({ title: "PU Ep", album: "PU Show", frames: 50 });
+    mockWeb({
+      "https://itunes.apple.com/search": () =>
+        Response.json({
+          results: [{ collectionName: `PU Show ${t}`, artistName: "Host", feedUrl, trackCount: 1 }],
+        }),
+      [feedUrl]: () =>
+        xmlResponse(
+          rssFeed({
+            title: `PU Show ${t}`,
+            items: [{ title: "Ep 1", date: "2025-05-01", url: audioUrl }],
+          }),
+        ),
+      [audioUrl]: () => audio(mp3),
+    });
+
+    const search = await callJson(powerUser.caller, `/api/v1/podcasts/search?term=pu`);
+    expect(search.results).toHaveLength(1);
+    const preview = await callJson(powerUser.caller, `/api/v1/podcasts/preview?url=${encodeURIComponent(feedUrl)}`);
+    expect(preview.title).toBe(`PU Show ${t}`);
+
+    const jobs = recordingQueue();
+    const sub = await callJson(powerUser.caller, "/api/v1/podcasts", {
+      json: { feedUrl, autoDownload: true, downloadLatest: 0 },
+      env: { JOBS: jobs.queue },
+    });
+    expect(sub.itemId).toBeTruthy();
+
+    const feed = await callJson(powerUser.caller, `/api/v1/podcasts/${sub.itemId}/feed`, {
+      method: "PATCH",
+      json: { keepLatest: 2, autoDownload: false },
+      env: { JOBS: jobs.queue },
+    });
+    expect(feed.keepLatest).toBe(2);
+
+    const check = await callJson(powerUser.caller, `/api/v1/podcasts/${sub.itemId}/check`, { method: "POST" });
+    expect(check).toEqual({ newEpisodes: 0, queuedDownloads: 0 });
+
+    const [ep] = await episodesOf(sub.itemId);
+    const queued = await callJson(powerUser.caller, `/api/v1/episodes/${ep!.id}/download`, {
+      method: "POST",
+      env: { JOBS: jobs.queue },
+    });
+    expect(queued).toEqual({ queued: 1 });
+
+    await downloadEpisode(testEnv().e, ep!.id);
+    await callJson(powerUser.caller, `/api/v1/episodes/${ep!.id}/audio`, { method: "DELETE", expect: 403 });
+    await callJson(powerUser.caller, `/api/v1/podcasts/${sub.itemId}/feed`, { method: "DELETE", expect: 403 });
   });
 });

@@ -45,6 +45,6 @@ describe("member details", () => {
 
 describe("roles", () => {
   it("describes every role", () => {
-    expect(Object.keys(ROLE_INFO)).toEqual(["listener", "contributor", "admin"]);
+    expect(Object.keys(ROLE_INFO)).toEqual(["listener", "power_user", "contributor", "admin"]);
   });
 });

@@ -20,12 +20,12 @@ domain, and the backend the Aura app (a separate repository) connects to.
 
 ![AuraWeb library home](docs/screenshots/home.png)
 
-| Book details & chapters | Now playing |
-| --- | --- |
+| Book details & chapters                                 | Now playing                                             |
+| ------------------------------------------------------- | ------------------------------------------------------- |
 | ![Book details and chapters](docs/screenshots/book.png) | ![Now playing player](docs/screenshots/now-playing.png) |
 
-| Podcasts | Listening stats |
-| --- | --- |
+| Podcasts                                                    | Listening stats                                            |
+| ----------------------------------------------------------- | ---------------------------------------------------------- |
 | ![Podcast show and episodes](docs/screenshots/podcasts.png) | ![Listening stats and streaks](docs/screenshots/stats.png) |
 
 ## How it works
@@ -83,10 +83,10 @@ domain, and the backend the Aura app (a separate repository) connects to.
 - **Delete** (admins). Removes the book's files from R2 and it from the
   catalog. Listening progress is kept, so uploading the same folder again
   brings it back.
-- **Podcasts** (Podcasts → Add podcast, contributors). Search the Apple
-  Podcasts directory or paste a feed address (private feeds too), preview
-  it, and subscribe. Episode files already in the show's folder are matched
-  to the feed instead of downloaded again. Feeds are checked every hour
+- **Podcasts** (Podcasts → Add podcast, power users and contributors). Search
+  the Apple Podcasts directory or paste a feed address (private feeds too),
+  preview it, and subscribe. Episode files already in the show's folder are
+  matched to the feed instead of downloaded again. Feeds are checked every hour
   (conditional requests, so an unchanged feed costs almost nothing) and new
   episodes download automatically, up to 5 at a time, unless that's turned
   off. Older episodes stay listed: download any of them from the show page.
@@ -96,6 +96,9 @@ domain, and the backend the Aura app (a separate repository) connects to.
   Downloads stream into R2 (in 10 MB parts when the size isn't known) and
   failed ones retry three times. **Unsubscribe** (admins) stops checking the
   feed and keeps downloaded episodes.
+- **Book downloads** (a book's page, power users and above). Download a
+  single-file book directly, a multi-file book as a streamed `.zip` archive,
+  or individual tracks from **Files**.
 - **People** (Settings → People, admins). Invite by email with a role,
   change roles, remove people. Access still decides who can reach the
   site, so add each person to the Access policy as well.
@@ -105,7 +108,8 @@ domain, and the backend the Aura app (a separate repository) connects to.
 | Role        | Can                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------- |
 | Listener    | Browse, play, sync progress, see their own stats, pair their own devices               |
-| Contributor | Also upload, add podcasts, edit details, scan the library, see ingest status           |
+| Power User  | Also download books, subscribe to podcasts and download episodes                       |
+| Contributor | Also upload books, edit details, scan the library, see ingest status                   |
 | Admin       | Also delete books and shows, manage people and everyone's devices, undo anyone's edits |
 
 ## Deploying to Cloudflare

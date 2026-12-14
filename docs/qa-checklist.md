@@ -15,10 +15,13 @@ there.
       by Access before the site loads.
 - [ ] A burst of signed-out requests is blocked by the rate-limiting rule.
 - [ ] A listener can't open `/upload`, `/settings/ingest` or
-      `/settings/people`, and gets `403` from those API routes. (Every
-      route's permission was reviewed and is covered by tests.)
-- [ ] A contributor can upload, edit and subscribe, but has no Delete, no
-      People page, and no Unsubscribe.
+      `/settings/people`, can't download books, and gets `403` from those API
+      routes. (Every route's permission was reviewed and is covered by tests.)
+- [ ] A power user can download books and subscribe/download podcasts, but
+      gets `403` on upload, edit, rescan, ingest, delete, People and
+      Unsubscribe.
+- [ ] A contributor can upload, edit, download books and subscribe, but has no
+      Delete, no People page, and no Unsubscribe.
 - [ ] `https://<your hostname>/api/v1/me` without signing in returns
       Access's login page, not JSON.
 

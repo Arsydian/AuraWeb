@@ -4,14 +4,19 @@
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ItemSummary, Stats } from "../../shared/schemas";
+import type { ItemDetail, ItemSummary, Me, Stats } from "../../shared/schemas";
 import { Cover } from "../../web/components/cover";
 import { ItemCard } from "../../web/components/item-card";
 import { setCached } from "../../web/lib/resource";
+import { me } from "../../web/lib/session";
 import { QrCode } from "../../web/pages/devices";
+import { BookView } from "../../web/pages/item";
 import { StatsPage } from "../../web/pages/stats";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  me.value = null;
+});
 
 /** A book summary with sensible defaults. */
 function summary(overrides: Partial<ItemSummary> = {}): ItemSummary {
@@ -123,5 +128,77 @@ describe("StatsPage", () => {
     expect(document.querySelectorAll("tbody tr")).toHaveLength(14);
     expect(screen.getByText(/America\/New York/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Andy Weir/ }).getAttribute("href")).toBe("/person/p1");
+  });
+});
+
+describe("BookView download permissions", () => {
+  const book: ItemDetail = {
+    ...summary(),
+    description: null,
+    translators: [],
+    publisher: null,
+    publishedYear: null,
+    publishedDate: null,
+    language: null,
+    isbn: null,
+    asin: null,
+    explicit: false,
+    abridged: false,
+    tags: [],
+    size: 1234,
+    updatedAt: 0,
+    lockedFields: [],
+    statusDetail: null,
+    folder: "audiobooks/Andy Weir/Project Hail Mary/",
+    tracks: [
+      {
+        id: "t1",
+        index: 0,
+        title: "Part 1",
+        filename: "part1.mp3",
+        duration: 58_000,
+        startOffset: 0,
+        mime: "audio/mpeg",
+        size: 1234,
+        url: "/api/v1/tracks/t1/audio",
+      },
+    ],
+    chapters: [],
+    listenedSeconds: 0,
+  };
+
+  function setSession(role: Me["user"]["role"], permissions: Me["permissions"]) {
+    me.value = {
+      user: { id: "u1", email: "user@example.com", name: "User", role, timezone: null },
+      permissions,
+      via: "browser",
+      deviceId: null,
+    };
+  }
+
+  it("hides book and track download links from listeners", () => {
+    setSession("listener", ["listen"]);
+    render(<BookView book={book} />);
+    expect(screen.queryByRole("link", { name: "Download" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Download part1.mp3" })).toBeNull();
+  });
+
+  it("shows book, sheet, and per-track download links for power users", () => {
+    setSession("power_user", ["listen", "book.download", "podcast.subscribe", "podcast.download"]);
+    const { container } = render(<BookView book={book} />);
+
+    const downloadLink = screen.getByRole("link", { name: "Download" });
+    expect(downloadLink.getAttribute("href")).toBe("/api/v1/items/b1/download");
+    expect(downloadLink.hasAttribute("download")).toBe(true);
+
+    const trackLink = screen.getByRole("link", { name: "Download part1.mp3" });
+    expect(trackLink.getAttribute("href")).toBe("/api/v1/tracks/t1/download");
+    expect(trackLink.hasAttribute("download")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    const sheetLink = container.querySelector('dialog a[href="/api/v1/items/b1/download"]');
+    expect(sheetLink).toBeTruthy();
+    expect(sheetLink!.textContent).toContain("Download book");
+    expect(sheetLink!.hasAttribute("download")).toBe(true);
   });
 });

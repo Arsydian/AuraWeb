@@ -1,9 +1,11 @@
 /**
- * Audio streaming and cover images, straight from R2.
+ * Audio streaming, cover images and book downloads, straight from R2.
  *
- *   GET|HEAD /tracks/:id/audio     one audio file of a book (HTTP Range → 206)
- *   GET|HEAD /episodes/:id/audio   a downloaded podcast episode (HTTP Range → 206)
- *   GET      /items/:id/cover      cover image (ETag / If-None-Match → 304)
+ *   GET|HEAD /tracks/:id/audio      one audio file of a book (HTTP Range → 206)
+ *   GET|HEAD /episodes/:id/audio    a downloaded podcast episode (HTTP Range → 206)
+ *   GET      /items/:id/cover       cover image (ETag / If-None-Match → 304)
+ *   GET      /items/:id/download    download a book (single file, or streamed .zip for multi-file; requires book.download)
+ *   GET      /tracks/:id/download   download one audio file of a book (requires book.download)
  *
  * Bytes flow R2 → Worker → client without buffering: the R2 body stream is
  * handed to the Response, so a 1 GB book costs the Worker almost no CPU or
@@ -15,17 +17,34 @@
  */
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
+import { ErrorSchema, IdParamSchema } from "../../../shared/schemas";
+import { cleanSegment } from "../../../shared/upload-rules";
 import type { AppEnv } from "../../app";
-import { notFound } from "../../lib/errors";
+import { requirePermission } from "../../auth/permissions";
+import { badRequest, notFound } from "../../lib/errors";
 import { parseRange } from "../../lib/range";
-import { IdParamSchema } from "../../../shared/schemas";
-import { authSecurity } from "./helpers";
+import { type ZipEntrySource, zipStream } from "../../lib/zip";
+import { authSecurity, jsonResponse } from "./helpers";
 
 /**
  * Audio may be cached by the browser for a while (scrubbing back re-reads
  * ranges) but never by shared caches: it's private to signed-in users.
  */
 const AUDIO_CACHE = "private, max-age=86400";
+
+/** Downloads must never be cached so role revocations take effect immediately. */
+const DOWNLOAD_CACHE = "private, no-store";
+
+/** Build a safe Content-Disposition attachment header with ASCII fallback and UTF-8 filename*. */
+export function contentDisposition(filename: string): string {
+  const safe = cleanSegment(filename) || "download";
+  const ascii = safe.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_") || "download";
+  const encoded = encodeURIComponent(safe).replace(
+    /[!'()*]/g,
+    (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
 
 /** Quote an R2 etag for HTTP if it isn't already. */
 function httpEtag(etag: string): string {
@@ -103,12 +122,111 @@ function imageType(key: string, stored: string | undefined): string {
 }
 
 export function registerStreamRoutes(app: OpenAPIHono<AppEnv>) {
+  const canDownloadBook = requirePermission("book.download");
+
   app.on(["GET", "HEAD"], "/tracks/:id/audio", async (c) => {
     const track = await c.env.DB.prepare("SELECT r2_key, mime FROM tracks WHERE id = ?")
       .bind(c.req.param("id"))
       .first<{ r2_key: string; mime: string }>();
     if (!track) throw notFound("Track");
     return streamObject(c, track.r2_key, track.mime);
+  });
+
+  app.get("/tracks/:id/download", canDownloadBook, async (c) => {
+    const track = await c.env.DB.prepare("SELECT r2_key, filename, mime FROM tracks WHERE id = ?")
+      .bind(c.req.param("id"))
+      .first<{ r2_key: string; filename: string; mime: string }>();
+    if (!track) throw notFound("Track");
+    const object = await c.env.LIBRARY.get(track.r2_key);
+    if (!object) throw notFound("File");
+    return new Response(object.body, {
+      status: 200,
+      headers: {
+        "Content-Type": track.mime,
+        "Content-Length": String(object.size),
+        "Content-Disposition": contentDisposition(track.filename),
+        "Cache-Control": DOWNLOAD_CACHE,
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  });
+
+  app.get("/items/:id/download", canDownloadBook, async (c) => {
+    const item = await c.env.DB.prepare("SELECT id, media_type, title, folder FROM items WHERE id = ?")
+      .bind(c.req.param("id"))
+      .first<{ id: string; media_type: string; title: string; folder: string }>();
+    if (!item) throw notFound("Book");
+    if (item.media_type !== "book") throw badRequest("Only books can be downloaded");
+
+    const { results: tracks } = await c.env.DB.prepare(
+      "SELECT id, r2_key, filename, mime, size FROM tracks WHERE item_id = ? ORDER BY idx",
+    )
+      .bind(item.id)
+      .all<{ id: string; r2_key: string; filename: string; mime: string; size: number }>();
+    if (tracks.length === 0) throw notFound("No audio files to download");
+
+    if (tracks.length === 1) {
+      const track = tracks[0]!;
+      const object = await c.env.LIBRARY.get(track.r2_key);
+      if (!object) throw notFound("File");
+      return new Response(object.body, {
+        status: 200,
+        headers: {
+          "Content-Type": track.mime,
+          "Content-Length": String(object.size),
+          "Content-Disposition": contentDisposition(track.filename),
+          "Cache-Control": DOWNLOAD_CACHE,
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
+    const first = await c.env.LIBRARY.get(tracks[0]!.r2_key);
+    if (!first) throw notFound("File");
+
+    let firstOpened = false;
+    const entries: ZipEntrySource[] = tracks.map((t, index) => {
+      const name = t.r2_key.startsWith(item.folder) ? t.r2_key.slice(item.folder.length) : t.filename;
+      if (index === 0) {
+        return {
+          name,
+          size: first.size,
+          mtime: first.uploaded,
+          open: async () => {
+            firstOpened = true;
+            return first.body;
+          },
+        };
+      }
+      return {
+        name,
+        size: t.size,
+        open: async () => {
+          const obj = await c.env.LIBRARY.get(t.r2_key);
+          if (!obj) throw new Error(`Missing file: ${t.r2_key}`);
+          return obj.body;
+        },
+      };
+    });
+
+    let body: ReadableStream<Uint8Array>;
+    try {
+      body = zipStream(entries, () => (firstOpened ? undefined : first.body.cancel().catch(() => {})));
+    } catch (err) {
+      if (!firstOpened) await first.body.cancel().catch(() => {});
+      throw err;
+    }
+
+    const archiveName = `${cleanSegment(item.title) || "audiobook"}.zip`;
+    return new Response(body, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/zip",
+        "Content-Disposition": contentDisposition(archiveName),
+        "Cache-Control": DOWNLOAD_CACHE,
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   });
 
   app.on(["GET", "HEAD"], "/episodes/:id/audio", async (c) => {
@@ -173,6 +291,45 @@ export function registerStreamRoutes(app: OpenAPIHono<AppEnv>) {
     });
   audioDoc("/tracks/{id}/audio", "Stream one audio file of a book");
   audioDoc("/episodes/{id}/audio", "Stream a downloaded podcast episode");
+  app.openAPIRegistry.registerPath({
+    method: "get",
+    path: "/items/{id}/download",
+    tags: ["Streaming"],
+    summary: "Download a book (audio file or .zip archive)",
+    description:
+      "Requires book.download. Single-track books return the audio file directly; multi-track books stream an uncompressed .zip archive.",
+    security: authSecurity,
+    request: { params: IdParamSchema },
+    responses: {
+      200: {
+        description: "Audio file or ZIP archive",
+        content: {
+          "audio/*": { schema: { type: "string", format: "binary" } },
+          "application/zip": { schema: { type: "string", format: "binary" } },
+        },
+      },
+      400: jsonResponse(ErrorSchema, "Only books can be downloaded"),
+      403: jsonResponse(ErrorSchema, "Not allowed for your role"),
+      404: jsonResponse(ErrorSchema, "Not found"),
+    },
+  });
+  app.openAPIRegistry.registerPath({
+    method: "get",
+    path: "/tracks/{id}/download",
+    tags: ["Streaming"],
+    summary: "Download one audio file of a book",
+    description: "Requires book.download.",
+    security: authSecurity,
+    request: { params: IdParamSchema },
+    responses: {
+      200: {
+        description: "Audio file",
+        content: { "audio/*": { schema: { type: "string", format: "binary" } } },
+      },
+      403: jsonResponse(ErrorSchema, "Not allowed for your role"),
+      404: jsonResponse(ErrorSchema, "Not found"),
+    },
+  });
   app.openAPIRegistry.registerPath({
     method: "get",
     path: "/items/{id}/cover",

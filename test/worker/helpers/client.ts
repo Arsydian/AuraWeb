@@ -8,6 +8,7 @@
  */
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import type { Role } from "../../../shared/schemas";
 import { registerV1 } from "../../../worker/api/v1";
 import type { Env } from "../../../worker/env";
 import { createApp } from "../../../worker/app";
@@ -126,9 +127,7 @@ export function uniqueEmail(prefix = "user"): string {
 }
 
 /** Create a user with a given role (through an invite, like the real flow). */
-export async function makeUser(
-  role: "listener" | "contributor" | "admin",
-): Promise<{ email: string; id: string; caller: Caller }> {
+export async function makeUser(role: Role): Promise<{ email: string; id: string; caller: Caller }> {
   const email = role === "admin" ? "admin@example.com" : uniqueEmail(role);
   if (role !== "admin") {
     await env.DB.prepare("INSERT OR REPLACE INTO invites (email, role, invited_by, created_at) VALUES (?, ?, NULL, ?)")

@@ -6,6 +6,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { can, permissionsOf } from "../../worker/auth/permissions";
 import { decodeSetup } from "../../worker/auth/tokens";
+import { buildInviteEmail } from "../../worker/email/postlet";
 import {
   accessJwt,
   anon,
@@ -79,6 +80,32 @@ describe("users and roles", () => {
     expect(me.user.role).toBe("contributor");
     expect(me.permissions).toContain("upload");
     expect(me.permissions).not.toContain("delete");
+
+    const pu = await makeUser("power_user");
+    const puMe = await callJson(pu.caller, "/api/v1/me");
+    expect(puMe.user.role).toBe("power_user");
+    expect(puMe.permissions).toEqual(
+      expect.arrayContaining(["listen", "book.download", "podcast.subscribe", "podcast.download"]),
+    );
+    expect(puMe.permissions).not.toContain("upload");
+    expect(puMe.permissions).not.toContain("delete");
+  });
+
+  it("enforces valid roles via DB CHECK constraint", async () => {
+    const now = Date.now();
+    await env.DB.prepare("INSERT INTO users (id, email, role, created_at) VALUES (?, ?, 'power_user', ?)")
+      .bind(`u-${crypto.randomUUID()}`, uniqueEmail("db-pu"), now)
+      .run();
+    await expect(
+      env.DB.prepare("INSERT INTO users (id, email, role, created_at) VALUES (?, ?, 'bogus', ?)")
+        .bind(`u-${crypto.randomUUID()}`, uniqueEmail("db-bad"), now)
+        .run(),
+    ).rejects.toThrow();
+    await expect(
+      env.DB.prepare("INSERT INTO invites (email, role, created_at) VALUES (?, 'bogus', ?)")
+        .bind(uniqueEmail("inv-bad"), now)
+        .run(),
+    ).rejects.toThrow();
   });
 
   it("updates display name and time zone, refusing unknown zones", async () => {
@@ -93,9 +120,33 @@ describe("users and roles", () => {
 });
 
 describe("permission table", () => {
-  it("nests listener ⊂ contributor ⊂ admin", () => {
-    for (const p of permissionsOf("listener")) expect(can("contributor", p)).toBe(true);
+  it("nests listener ⊂ power_user ⊂ contributor ⊂ admin", () => {
+    for (const p of permissionsOf("listener")) expect(can("power_user", p)).toBe(true);
+    for (const p of permissionsOf("power_user")) expect(can("contributor", p)).toBe(true);
     for (const p of permissionsOf("contributor")) expect(can("admin", p)).toBe(true);
+  });
+
+  it("limits listener and power_user appropriately", () => {
+    expect(can("listener", "book.download")).toBe(false);
+    expect(can("listener", "podcast.subscribe")).toBe(false);
+    expect(can("listener", "podcast.download")).toBe(false);
+
+    for (const p of ["listen", "book.download", "podcast.subscribe", "podcast.download"] as const) {
+      expect(can("power_user", p)).toBe(true);
+    }
+    for (const p of [
+      "upload",
+      "metadata.edit",
+      "library.scan",
+      "library.ingest.view",
+      "delete",
+      "podcast.unsubscribe",
+      "users.manage",
+      "devices.manage.all",
+      "edits.revert",
+    ] as const) {
+      expect(can("power_user", p)).toBe(false);
+    }
   });
 
   it("never lets contributors delete or manage users", () => {
@@ -268,11 +319,34 @@ describe("admin users API", () => {
     expect(me.user.role).toBe("contributor");
     const list = await callJson(admin.caller, "/api/v1/users");
     expect(list.invites.find((i: { email: string }) => i.email === email).acceptedAt).not.toBeNull();
+
+    const puEmail = uniqueEmail("pu-invitee");
+    const puInvite = await callJson(admin.caller, "/api/v1/users/invites", {
+      json: { email: puEmail, role: "power_user" },
+    });
+    expect(puInvite.invite).toMatchObject({ email: puEmail, role: "power_user" });
+    const puMe = await callJson(asUser(puEmail), "/api/v1/me");
+    expect(puMe.user.role).toBe("power_user");
+    expect(puMe.permissions).toEqual(permissionsOf("power_user"));
+    await callJson(asUser(puEmail), "/api/v1/library/ingest", { expect: 403 });
+    await callJson(asUser(puEmail), "/api/v1/uploads", {
+      json: { library: "books", path: "A/B/c.mp3", size: 10 },
+      expect: 403,
+    });
+
+    const emailMsg = buildInviteEmail({ inviterName: "Admin", role: "power_user", url: "https://books.test" });
+    expect(emailMsg.textBody).toContain("download books and subscribe to podcasts");
+    expect(emailMsg.htmlBody).toContain("download books and subscribe to podcasts");
   });
 
   it("changes roles but never demotes an ADMIN_EMAILS admin", async () => {
     const admin = await makeUser("admin");
     const listener = await makeUser("listener");
+    const promoted = await callJson(admin.caller, `/api/v1/users/${listener.id}`, {
+      method: "PATCH",
+      json: { role: "power_user" },
+    });
+    expect(promoted.role).toBe("power_user");
     const updated = await callJson(admin.caller, `/api/v1/users/${listener.id}`, {
       method: "PATCH",
       json: { role: "contributor" },

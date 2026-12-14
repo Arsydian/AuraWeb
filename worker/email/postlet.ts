@@ -69,7 +69,9 @@ export function buildInviteEmail(input: {
       ? "as an admin"
       : input.role === "contributor"
         ? "and can add books and podcasts"
-        : "to listen";
+        : input.role === "power_user"
+          ? "and can download books and subscribe to podcasts"
+          : "to listen";
   const subject = `${input.inviterName} invited you to Aura audiobooks`;
   const textBody = [
     `${input.inviterName} invited you to the household audiobook library ${roleText}.`,

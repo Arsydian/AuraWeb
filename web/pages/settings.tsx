@@ -25,7 +25,8 @@ const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 /** What each role can do, in a sentence. */
 const ROLE_TEXT: Record<Role, { label: string; text: string }> = {
   listener: { label: "Listener", text: "Can listen to everything and keep progress in sync." },
-  contributor: { label: "Contributor", text: "Can also add books and podcasts, and fix details." },
+  power_user: { label: "Power User", text: "Can also download books and subscribe to podcasts." },
+  contributor: { label: "Contributor", text: "Can also upload books, edit details and scan the library." },
   admin: { label: "Admin", text: "Full access, including deleting and managing people." },
 };
 

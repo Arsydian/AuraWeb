@@ -31,10 +31,15 @@ export const ROLE_INFO: Record<Role, { label: string; icon: IconName; can: strin
     icon: "headphones",
     can: "Listens, tracks progress and stats, and pairs their own devices.",
   },
+  power_user: {
+    label: "Power User",
+    icon: "download",
+    can: "Also downloads books and subscribes to podcasts. Can't upload books, edit details, delete anything or manage people.",
+  },
   contributor: {
     label: "Contributor",
     icon: "upload",
-    can: "Also uploads books, adds podcasts, edits details and rescans the library. Can't delete anything or manage people.",
+    can: "Also uploads books, edits details and rescans the library. Can't delete anything or manage people.",
   },
   admin: {
     label: "Admin",
